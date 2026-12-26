@@ -10,13 +10,13 @@ set "PYEXE=%ROOT%\venv\Scripts\python.exe"
 set "UV=%ROOT%\uv.exe"
 set "UV_URL=https://files.pythonhosted.org/packages/bf/58/06a44d31faa6c149eb8ff52b5f8788a1a7ab49a99600d648c49c96d0f53d/uv-0.14.0-py3-none-win_amd64.whl"
 set "UV_SHA=bf2aa77b0798ddc74520593c4a89f37deca603761eec08a792587a934f42ecb3"
-set "SOURCE=https://github.com/tusharjain95/Busy-ledger-mcp/archive/refs/heads/main.zip"
+set "SOURCE=busy-ledger-mcp[pinned] @ https://github.com/tusharjain95/Busy-ledger-mcp/archive/refs/heads/main.zip"
 set "UV_PYTHON_INSTALL_DIR=%ROOT%\python"
 set "UV_CACHE_DIR=%ROOT%\cache"
 set "UV_NO_CONFIG=1"
 set "PYTHONUTF8=1"
 rem  Use the files beside this installer when the whole project was downloaded.
-if exist "%~dp0pyproject.toml" set "SOURCE=%~dp0."
+if exist "%~dp0pyproject.toml" set "SOURCE=%~dp0.[pinned]"
 
 echo.
 echo  BUSY for Claude and ChatGPT  (read only: it can never change your BUSY data)
