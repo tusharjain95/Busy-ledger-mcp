@@ -6,19 +6,32 @@ outstandings, stock, GST and audit checks. It cannot add, change or delete anyth
 Not affiliated with Busy Infotech. BUSY does not publish its table layout. The layout used here comes from public
 integration projects, so run `verify` and compare with BUSY's own trial balance before relying on any figure.
 
-## Install (Windows)
+## Install (Windows 10 or 11, 64-bit)
 
-1. Install Python 3.11 or newer from python.org.
-2. Unzip this folder somewhere permanent and run `install.bat`. It tests itself on made-up data and prints a settings block.
-3. In Claude Desktop open Settings > Developer > Edit Config, paste the block, and fill in one of the setups below.
-4. Quit Claude Desktop fully and reopen it. Ask: "List my BUSY companies".
+1. Quit Claude and ChatGPT fully (right-click their icons near the clock).
+2. Download `Install-BUSY-MCP.bat` and double-click it. No administrator rights and no Python needed.
+3. Answer its questions: where BUSY's data is and its password. It tests the connection, then adds BUSY to both apps.
+4. Open Claude Desktop or the ChatGPT desktop app and ask: "Use BUSY to list my companies".
 
-To check the connection outside Claude, set the same variables in a Command Prompt and run:
+Windows may warn about a file from the internet: choose More info > Run anyway if you trust this source.
 
-    .venv\Scripts\python -m busy_ledger_mcp doctor
-    .venv\Scripts\python -m busy_ledger_mcp verify --company COMP0001 --fy 2026
+- **Update or change settings:** run the same file again.
+- **Uninstall:** in a Command Prompt, run `Install-BUSY-MCP.bat remove`.
+- **Where things go:** `%LOCALAPPDATA%\busy-ledger-mcp`. Passwords are encrypted for your Windows user and are not copied into
+  Claude's or ChatGPT's settings. Those settings files are backed up before each change.
+- **Works in:** Claude Desktop and the ChatGPT desktop app on this PC. Not in the websites or phone apps, which cannot start a
+  program on your computer.
+- If this repository is private, download the whole project and run the file from inside it.
+
+To check the connection outside the apps:
+
+    "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python" -m busy_ledger_mcp doctor
+    "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python" -m busy_ledger_mcp verify --company COMP0001 --fy 2026
 
 ## Pick a connection
+
+The installer asks about the first two and offers the last if BUSY is installed on the PC. For anything else, set these as Windows environment variables
+and run `Install-BUSY-MCP.bat --yes`.
 
 | Your BUSY | `BUSY_MODE` | Also set |
 |---|---|---|
@@ -29,8 +42,8 @@ To check the connection outside Claude, set the same variables in a Command Prom
 
 **Access.** `BUSY_DATA_DIR` is the folder that holds `COMP0001` and so on (BUSY: Company > Set Data Directory). For a
 mapped drive use the `\\server\share` path if the letter does not work. The `.bds` files have a database password that is
-not your BUSY login; ask BUSY support or your dealer for it. You also need Microsoft Access Database Engine 2016
-Redistributable in the same 32/64-bit version as Python.
+not your BUSY login; ask BUSY support or your dealer for it. The installer uses 32-bit Python, so the Access driver built into
+Windows is enough unless your files are in the newer `.accdb` format.
 
 **SQL Server.** Create a login that can only read with `sql/readonly-login.sql`. Leave the user blank for Windows login.
 
@@ -38,7 +51,7 @@ Redistributable in the same 32/64-bit version as Python.
 server has open. Traffic is unencrypted, so keep it inside the office network. The request format was not published by
 BUSY either; treat this route as experimental.
 
-**Component.** Needs BUSY installed on the same PC, 32-bit Python and `pip install pywin32`. Experimental. No `.bds` password is needed.
+**Component.** Needs BUSY installed on the same PC. Experimental. No `.bds` password is needed.
 
 ### Other settings
 
@@ -91,4 +104,5 @@ Whatever a tool returns goes to the AI service you use. Check that this fits you
 
     pip install -e .[dev]
     pytest
+    python tests/real_databases.py        # what CI does: every tool on real Access and SQL Server databases
     python -m busy_ledger_mcp --demo      # serve made-up data

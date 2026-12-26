@@ -36,6 +36,7 @@ jobs:
       - name: Every tool, Access against demo
         run: |
           "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" tests\check_apps.py || exit /b 1
+          "%LOCALAPPDATA%\busy-ledger-mcp\uv.exe" pip install --quiet --python "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" pytest
           "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" tests\real_databases.py compare
       - name: Uninstall
         run: |
