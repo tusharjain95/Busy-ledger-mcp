@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
-from . import BusyError
+from . import BusyError, settings
 
 MODES = ("access", "sqlserver", "webservice", "com", "demo")
 
@@ -48,7 +48,8 @@ def _ints(text: str) -> tuple[int, ...]:
 
 
 def load(env=None) -> Config:
-    e = os.environ if env is None else env
+    # Real environment variables win over the settings file written by the installer.
+    e = {**settings.read(settings.path()), **{k: v for k, v in os.environ.items() if v}} if env is None else env
 
     def g(key: str, default: str = "") -> str:
         return (e.get("BUSY_" + key) or default).strip()

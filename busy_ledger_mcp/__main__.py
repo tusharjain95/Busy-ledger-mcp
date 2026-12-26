@@ -7,26 +7,30 @@ import json
 import os
 import sys
 
-from . import BusyError, __version__
+from . import BusyError, __version__, wizard
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="busy-ledger-mcp", description="Read-only MCP server for BUSY accounting software")
-    p.add_argument("command", nargs="?", default="serve", choices=("serve", "doctor", "verify", "config"),
-                   help="serve: run for Claude (default). doctor: test the connection. verify: check the figures of a "
+    p.add_argument("command", nargs="?", default="serve", choices=("serve", "setup", "remove", "doctor", "verify", "config"),
+                   help="serve: run for Claude or ChatGPT (default). setup: connect to BUSY and add this server to both. "
+                        "remove: take it out of both again. doctor: test the connection. verify: check the figures of a "
                         "company. config: print the block to paste into Claude Desktop's settings")
     p.add_argument("--demo", action="store_true", help="use made-up data instead of BUSY")
     p.add_argument("--company")
     p.add_argument("--fy")
+    p.add_argument("--yes", action="store_true", help="setup: ask nothing, use BUSY_* variables or what is found")
     p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args(argv)
     if a.demo:
         os.environ["BUSY_MODE"] = "demo"
     if a.command == "config":
-        env = {k: ("<put the password here>" if "PASSWORD" in k else v) for k, v in sorted(os.environ.items()) if k.startswith("BUSY_")}
-        env = env or {"BUSY_MODE": "access", "BUSY_DATA_DIR": r"C:\BusyWin\DATA", "BUSY_DB_PASSWORD": "<put the password here>"}
-        print(json.dumps({"mcpServers": {"busy": {"command": sys.executable, "args": ["-m", "busy_ledger_mcp"], "env": env}}}, indent=2))
+        print(json.dumps({"mcpServers": {"busy": wizard.entry()}}, indent=2))
         return 0
+    if a.command == "setup":
+        return wizard.setup(ask=not a.yes, demo=a.demo)
+    if a.command == "remove":
+        return wizard.remove()
     from . import server
     if a.command == "serve":
         server.mcp.run("stdio")

@@ -378,7 +378,10 @@ def test_access_and_sql_discovery(tmp_path):
         f.write_bytes(b"")
     be = AccessBackend(config.load({"BUSY_DATA_DIR": str(tmp_path), "BUSY_DB_PASSWORD": "abc"}))
     assert sorted((d.company, d.fy) for d in be.companies()) == [("COMP0001", 2025), ("COMP0001", 2026), ("COMP0002", 2026)]
-    be._pick_driver = lambda *a: "Microsoft Access Driver (*.mdb, *.accdb)"
+    # The newer engine wins when present; otherwise the one every Windows has.
+    for have in (["Microsoft Access Driver (*.mdb)"], ["Microsoft Access Driver (*.mdb)", "Microsoft Access Driver (*.mdb, *.accdb)"]):
+        be.pyodbc = type("P", (), {"drivers": staticmethod(lambda have=have: have)})
+        assert f"DRIVER={{{have[-1]}}}" in be._string("x.bds")
     assert "ReadOnly=1" in be._string("x.bds") and "PWD=abc;" in be._string("x.bds")
     ss = SqlServerBackend(config.load({"BUSY_SQL_SERVER": r"PC\SQL", "BUSY_SQL_USER": "u", "BUSY_SQL_PASSWORD": "p}w;x"}))
     ss._pick_driver = lambda *a: "ODBC Driver 18 for SQL Server"

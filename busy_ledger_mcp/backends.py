@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import struct
 import threading
 import urllib.error
 import urllib.parse
@@ -215,10 +216,12 @@ class AccessBackend(_Odbc):
         return out
 
     def _string(self, handle):
+        have = self.pyodbc.drivers()
+        # Prefer the newer engine; every Windows also has the older 32-bit one, which reads BUSY's usual format.
+        newer = any(re.search(r"access driver.*accdb", d, re.I) for d in have)
         driver = self._pick_driver(
-            self.cfg.access_driver, r"access driver.*accdb",
-            "The Microsoft Access ODBC driver is missing for this Python. Install 'Microsoft Access Database Engine "
-            f"2016 Redistributable' in the {_bits()}-bit version, to match this Python.")
+            self.cfg.access_driver, r"access driver.*accdb" if newer else r"^microsoft access driver",
+            "The Microsoft Access ODBC driver is missing for this Python. " + ACE_HELP)
         pw = self.cfg.db_password
         if ";" in pw:
             raise _conn_error("BUSY_DB_PASSWORD cannot contain a semicolon.")
@@ -230,6 +233,8 @@ class AccessBackend(_Odbc):
             return ("BUSY's data file did not accept the password. BUSY protects its .bds files with a database "
                     "password (not your BUSY login). Ask BUSY support or your dealer for it and set "
                     "BUSY_DB_PASSWORD.")
+        if "unrecognized database format" in text.lower():
+            return "BUSY's data file is in a newer Access format than the installed driver can read. " + ACE_HELP
         return "Could not open the BUSY data file: " + text
 
     def describe(self):
@@ -237,8 +242,11 @@ class AccessBackend(_Odbc):
 
 
 def _bits() -> int:
-    import struct
     return struct.calcsize("P") * 8
+
+
+ACE_HELP = (f"Install Microsoft's 'Access Database Engine 2016 Redistributable', {_bits()}-bit version, then try again. "
+            "If Office is installed in the other bit version, ask your IT person first.")
 
 
 class SqlServerBackend(_Odbc):

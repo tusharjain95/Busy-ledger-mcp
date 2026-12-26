@@ -1,0 +1,83 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      BUSY_NO_PAUSE: "1"
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer, demo data
+        run: |
+          mkdir "%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc"
+          call Install-BUSY-MCP.bat --demo
+      - name: Start it as Claude and ChatGPT do
+        run: '"%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" tests\check_apps.py'
+      - name: Unit tests on the installed 32-bit Python
+        run: |
+          "%LOCALAPPDATA%\busy-ledger-mcp\uv.exe" pip install --quiet --python "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" pytest
+          "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" -m pytest -q
+      - name: Make a password-protected BUSY-style Access company
+        run: '"%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" tests\real_databases.py make-access C:\BusyTest\DATA Pass123'
+      - name: Installer again, on the Access company
+        env:
+          BUSY_DATA_DIR: C:\BusyTest\DATA
+          BUSY_DB_PASSWORD: Pass123
+        run: |
+          call Install-BUSY-MCP.bat --yes || exit /b 1
+          findstr /c:"Pass123" "%LOCALAPPDATA%\busy-ledger-mcp\settings.json" "%USERPROFILE%\.codex\config.toml" "%APPDATA%\Claude\claude_desktop_config.json" && exit /b 1
+          exit /b 0
+      - name: Every tool, Access against demo
+        run: |
+          "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" tests\check_apps.py || exit /b 1
+          "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" tests\real_databases.py compare
+      - name: Uninstall
+        run: |
+          call Install-BUSY-MCP.bat remove
+          if exist "%LOCALAPPDATA%\busy-ledger-mcp" exit /b 1
+          findstr /c:"busy_ledger_mcp" "%USERPROFILE%\.codex\config.toml" "%APPDATA%\Claude\claude_desktop_config.json" && exit /b 1
+          exit /b 0
+      - name: The .bat on its own, downloading from GitHub
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir C:\alone && copy Install-BUSY-MCP.bat C:\alone\ && cd /d C:\alone
+          call Install-BUSY-MCP.bat --demo || exit /b 1
+          "%LOCALAPPDATA%\busy-ledger-mcp\venv\Scripts\python.exe" "%GITHUB_WORKSPACE%\tests\check_apps.py"
+  sqlserver:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ci-only-Passw0rd
+        ports: ["1433:1433"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/microsoft-prod.gpg
+          curl -fsSL "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list" | sudo tee /etc/apt/sources.list.d/mssql-release.list
+          sudo apt-get update -q && sudo ACCEPT_EULA=Y apt-get install -y -q msodbcsql18 mssql-tools18 unixodbc
+          pip install -q -e .[dev] && pytest -q
+      - name: Make the company and the read-only login from sql/readonly-login.sql
+        run: |
+          SA="DRIVER={ODBC Driver 18 for SQL Server};SERVER=localhost;UID=sa;PWD=Ci-only-Passw0rd;TrustServerCertificate=yes"
+          for i in $(seq 30); do python -c "import pyodbc,sys; pyodbc.connect(sys.argv[1])" "$SA" 2>/dev/null && break; sleep 3; done
+          python tests/real_databases.py make-sql "$SA"
+          for y in 2025 2026; do sed "s/BusyComp0001_db12026/BusyComp0001_db1$y/g" sql/readonly-login.sql > /tmp/l.sql; /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci-only-Passw0rd -b -i /tmp/l.sql; done
+      - name: Every tool, SQL Server against demo
+        env:
+          BUSY_MODE: sqlserver
+          BUSY_SQL_SERVER: localhost
+          BUSY_SQL_USER: busy_reader
+          BUSY_SQL_PASSWORD: CHANGE-this-Passw0rd
+        run: python tests/real_databases.py compare
